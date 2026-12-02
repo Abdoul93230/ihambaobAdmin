@@ -78,6 +78,10 @@ const SellerDetails = () => {
   const [loading, setLoading] = useState(true);
   const [productFilter, setProductFilter] = useState("active"); // Changé de "all" à "active"
   const [suspensionMessage, setSuspensionMessage] = useState('');
+  // Refus d'une demande de boutique (avec raison envoyée au vendeur par app, SMS et e-mail)
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [selectedProductIds, setSelectedProductIds] = useState(new Set());
   const [isBulkValidating, setIsBulkValidating] = useState(false);
   const [bulkComment, setBulkComment] = useState('');
@@ -503,6 +507,27 @@ const SellerDetails = () => {
     }
   };
 
+  // Demande jamais validée et pas déjà refusée : le refus est possible
+  const canRejectSeller = !!seller && !seller.isvalid && !seller.firstValidatedAt && seller.accountReview?.status !== 'rejected';
+
+  const rejectSeller = async () => {
+    const reason = rejectReason.trim();
+    if (reason.length < 5) { alert('Indiquez la raison du refus (au moins 5 caractères).'); return; }
+    setRejecting(true);
+    try {
+      const { data } = await axios.post(`${BackendUrl}/api/adminSeller/reject-seller/${params.id}`, { reason });
+      const response = await axios.get(`${BackendUrl}/getSeller/${params.id}`);
+      setSeller(response.data.data);
+      setShowRejectModal(false);
+      setRejectReason('');
+      alert(data?.message || 'Demande refusée.');
+    } catch (error) {
+      alert(`⚠️ ${error.response?.data?.message || 'Erreur lors du refus'}`);
+    } finally {
+      setRejecting(false);
+    }
+  };
+
   // Fonction de validation (votre code original)
   const validateSeller = async () => {
     try {
@@ -624,6 +649,17 @@ const SellerDetails = () => {
                 {seller.isvalid ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
                 <span>{seller.isvalid ? 'Suspendre' : (!canActivateSeller ? 'Activation bloquée' : 'Valider')}</span>
               </button>
+              {canRejectSeller && (
+                <button onClick={() => setShowRejectModal(true)} className="seller-action seller-action-danger">
+                  <XCircle className="w-4 h-4" />
+                  <span>Refuser la demande</span>
+                </button>
+              )}
+              {seller.accountReview?.status === 'rejected' && (
+                <span className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md px-2 py-1" title={seller.accountReview?.reason || ''}>
+                  Demande refusée
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -1807,6 +1843,44 @@ const SellerDetails = () => {
                   }`}
               >
                 {seller.isvalid ? 'Suspendre' : 'Valider'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showRejectModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="seller-modal bg-white rounded-lg p-6 max-w-md w-full">
+            <div className="flex items-center space-x-3 mb-4">
+              <XCircle className="w-6 h-6 text-red-500" />
+              <h3 className="text-lg font-semibold text-gray-900">Refuser la demande de boutique</h3>
+            </div>
+            <p className="text-gray-600 mb-4">
+              Le vendeur recevra cette raison dans l'app vendeur, par SMS et par e-mail. Écrivez-la clairement pour qu'il puisse corriger et refaire sa demande.
+            </p>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Raison du refus *</label>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Ex. : pièce d'identité illisible, nom de boutique déjà utilisé, activité non autorisée…"
+              className="w-full p-3 border border-gray-300 rounded-md resize-none focus:ring-2 focus:ring-red-500 focus:border-red-500 mb-4"
+              rows="4"
+              maxLength={500}
+            />
+            <div className="flex space-x-3">
+              <button
+                onClick={() => { setShowRejectModal(false); setRejectReason(''); }}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={rejectSeller}
+                disabled={rejecting || rejectReason.trim().length < 5}
+                className="flex-1 px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {rejecting ? 'Envoi…' : 'Refuser et prévenir'}
               </button>
             </div>
           </div>
