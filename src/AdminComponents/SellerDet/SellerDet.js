@@ -5,6 +5,7 @@ import api from "../../services/api";
 import "./SellerDet.css";
 import {
   ArrowLeft,
+  KeyRound,
   Edit,
   Mail,
   Phone,
@@ -82,6 +83,12 @@ const SellerDetails = () => {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
+  // Réinitialisation du mot de passe du vendeur
+  const [showPwdModal, setShowPwdModal] = useState(false);
+  const [newPwd, setNewPwd] = useState('');
+  const [pwdSendSms, setPwdSendSms] = useState(true);
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdResult, setPwdResult] = useState(null);
   const [selectedProductIds, setSelectedProductIds] = useState(new Set());
   const [isBulkValidating, setIsBulkValidating] = useState(false);
   const [bulkComment, setBulkComment] = useState('');
@@ -510,6 +517,23 @@ const SellerDetails = () => {
   // Demande jamais validée et pas déjà refusée : le refus est possible
   const canRejectSeller = !!seller && !seller.isvalid && !seller.firstValidatedAt && seller.accountReview?.status !== 'rejected';
 
+  const resetSellerPassword = async () => {
+    if (newPwd.trim() && newPwd.trim().length < 6) { alert('Le mot de passe doit contenir au moins 6 caractères.'); return; }
+    setPwdSaving(true);
+    try {
+      const { data } = await axios.post(`${BackendUrl}/api/adminSeller/reset-password/${params.id}`, {
+        password: newPwd.trim() || undefined,
+        sendSms: pwdSendSms,
+      });
+      setPwdResult(data);
+    } catch (error) {
+      alert(`⚠️ ${error.response?.data?.message || 'Erreur lors du changement de mot de passe'}`);
+    } finally {
+      setPwdSaving(false);
+    }
+  };
+  const closePwdModal = () => { setShowPwdModal(false); setNewPwd(''); setPwdResult(null); setPwdSendSms(true); };
+
   const rejectSeller = async () => {
     const reason = rejectReason.trim();
     if (reason.length < 5) { alert('Indiquez la raison du refus (au moins 5 caractères).'); return; }
@@ -648,6 +672,10 @@ const SellerDetails = () => {
               >
                 {seller.isvalid ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
                 <span>{seller.isvalid ? 'Suspendre' : (!canActivateSeller ? 'Activation bloquée' : 'Valider')}</span>
+              </button>
+              <button onClick={() => setShowPwdModal(true)} className="seller-action seller-action-primary">
+                <KeyRound className="w-4 h-4" />
+                <span>Mot de passe</span>
               </button>
               {canRejectSeller && (
                 <button onClick={() => setShowRejectModal(true)} className="seller-action seller-action-danger">
@@ -1845,6 +1873,54 @@ const SellerDetails = () => {
                 {seller.isvalid ? 'Suspendre' : 'Valider'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showPwdModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="seller-modal bg-white rounded-lg p-6 max-w-md w-full">
+            <div className="flex items-center space-x-3 mb-4">
+              <KeyRound className="w-6 h-6 text-teal-600" />
+              <h3 className="text-lg font-semibold text-gray-900">Changer le mot de passe du vendeur</h3>
+            </div>
+            {pwdResult ? (
+              <>
+                <p className="text-gray-700 mb-3">{pwdResult.message}</p>
+                {pwdResult.password ? (
+                  <div className="mb-4 rounded-md border border-teal-200 bg-teal-50 p-3">
+                    <p className="text-xs text-teal-800 mb-1">Nouveau mot de passe (affiché une seule fois) :</p>
+                    <p className="font-mono text-xl font-bold tracking-wider text-gray-900 select-all">{pwdResult.password}</p>
+                  </div>
+                ) : null}
+                <button onClick={closePwdModal} className="w-full px-4 py-2 rounded-md bg-teal-600 text-white hover:bg-teal-700">Fermer</button>
+              </>
+            ) : (
+              <>
+                <p className="text-gray-600 mb-4">
+                  Laissez vide pour générer un mot de passe sûr. Le vendeur est toujours prévenu que son mot de passe a changé.
+                </p>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Nouveau mot de passe (facultatif)</label>
+                <input
+                  type="text"
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                  placeholder="Généré automatiquement si vide"
+                  className="w-full p-3 border border-gray-300 rounded-md mb-3 focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  autoComplete="new-password"
+                />
+                <label className="flex items-center gap-2 text-sm text-gray-700 mb-4">
+                  <input type="checkbox" checked={pwdSendSms} onChange={(e) => setPwdSendSms(e.target.checked)} disabled={!seller?.phone} />
+                  {seller?.phone ? `Envoyer le nouveau mot de passe par SMS (${seller.phone})` : "Pas de numéro : communiquez-le vous-même au vendeur"}
+                </label>
+                <div className="flex space-x-3">
+                  <button onClick={closePwdModal} className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50">Annuler</button>
+                  <button onClick={resetSellerPassword} disabled={pwdSaving} className="flex-1 px-4 py-2 rounded-md bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50">
+                    {pwdSaving ? 'Enregistrement…' : 'Changer le mot de passe'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
