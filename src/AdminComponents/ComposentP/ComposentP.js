@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useParams, useLocation } from "react-router-dom";
+import axios from "axios";
 import {
   Home,
   TrendingUp,
@@ -217,8 +218,27 @@ function getCurrentPageLabel(pathname, groups = SIDEBAR_GROUPS) {
   return "Tableau de Bord";
 }
 
+// Nombre de demandes de boutique en attente de validation (rafraîchi toutes les 2 min)
+function usePendingSellersCount(enabled) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let alive = true;
+    const load = () =>
+      axios
+        .get(`${process.env.REACT_APP_Backend_Url}/api/adminSeller/pending-count`)
+        .then(({ data }) => alive && setCount(Number(data?.count) || 0))
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 120000);
+    return () => { alive = false; clearInterval(t); };
+  }, [enabled]);
+  return count;
+}
+
 // ─── SidebarContent ───────────────────────────────────────────────────────────
 function SidebarContent({ pathname, onClose, logout, groups = SIDEBAR_GROUPS, subtitle = "Administration" }) {
+  const pendingSellers = usePendingSellersCount(groups === SIDEBAR_GROUPS);
   return (
     <div className="flex flex-col h-full bg-slate-900 text-white">
       {/* Logo */}
@@ -250,6 +270,7 @@ function SidebarContent({ pathname, onClose, logout, groups = SIDEBAR_GROUPS, su
             )}
             {group.items.map((item) => {
               const active = isActive(item.to, item.exact, pathname);
+              const pendingBadge = item.to === "/Admin/Sellers" && pendingSellers > 0 ? pendingSellers : null;
               return (
                 <Link
                   key={item.to}
@@ -267,7 +288,15 @@ function SidebarContent({ pathname, onClose, logout, groups = SIDEBAR_GROUPS, su
                     />
                     <span className="leading-none">{item.label}</span>
                   </div>
-                  {item.badge && (
+                  {pendingBadge && (
+                    <span
+                      title={`${pendingBadge} demande(s) de boutique à valider`}
+                      className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none"
+                    >
+                      {pendingBadge}
+                    </span>
+                  )}
+                  {!pendingBadge && item.badge && (
                     <span className="bg-blue-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
                       {item.badge}
                     </span>
