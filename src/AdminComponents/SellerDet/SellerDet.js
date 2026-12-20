@@ -167,7 +167,15 @@ const SellerDetails = () => {
   const hasLinkedSubscription = ['active', 'trial'].includes(sellerSubscriptionStatus)
     || (sellerSubscriptionStatus === 'suspended' && hasSubscriptionReference);
   const isSuspendedWithSubscription = sellerSubscriptionStatus === 'suspended' && hasSubscriptionReference;
-  const canActivateSeller = !seller?.isvalid && hasLinkedSubscription;
+  // Première validation : l'essai gratuit démarre à ce moment-là (le serveur le crée/recale si besoin)
+  const isFirstApproval = !seller?.isvalid && !!seller?.trialStartsOnApproval;
+  const canActivateSeller = !seller?.isvalid && (hasLinkedSubscription || isFirstApproval);
+  // Inscription simplifiée : où en est la boutique ?
+  const onboardingBadge = seller?.isvalid ? null
+    : seller?.accountReview?.status === 'changes_requested' ? { label: 'Corrections demandées', cls: 'text-amber-800 bg-amber-50 border-amber-200' }
+    : seller?.onboardingStatus === 'preparing' ? { label: 'En préparation (pas encore envoyée)', cls: 'text-slate-700 bg-slate-50 border-slate-200' }
+    : isFirstApproval ? { label: 'Envoyée : à valider', cls: 'text-blue-800 bg-blue-50 border-blue-200' }
+    : null;
   const sellerState = seller?.isvalid
     ? (hasLinkedSubscription ? "Compte actif" : "Actif sans abonnement")
     : (hasLinkedSubscription ? (isSuspendedWithSubscription ? "Suspendu (abonnement lié)" : "Prêt à activer") : "Activation bloquée");
@@ -536,7 +544,7 @@ const SellerDetails = () => {
 
   const rejectSeller = async () => {
     const reason = rejectReason.trim();
-    if (reason.length < 5) { alert('Indiquez la raison du refus (au moins 5 caractères).'); return; }
+    if (reason.length < 5) { alert('Indiquez les corrections à faire (au moins 5 caractères).'); return; }
     setRejecting(true);
     try {
       const { data } = await axios.post(`${BackendUrl}/api/adminSeller/reject-seller/${params.id}`, { reason });
@@ -544,9 +552,9 @@ const SellerDetails = () => {
       setSeller(response.data.data);
       setShowRejectModal(false);
       setRejectReason('');
-      alert(data?.message || 'Demande refusée.');
+      alert(data?.message || 'Corrections demandées.');
     } catch (error) {
-      alert(`⚠️ ${error.response?.data?.message || 'Erreur lors du refus'}`);
+      alert(`⚠️ ${error.response?.data?.message || "Erreur lors de l'envoi"}`);
     } finally {
       setRejecting(false);
     }
@@ -680,8 +688,13 @@ const SellerDetails = () => {
               {canRejectSeller && (
                 <button onClick={() => setShowRejectModal(true)} className="seller-action seller-action-danger">
                   <XCircle className="w-4 h-4" />
-                  <span>Refuser la demande</span>
+                  <span>Demander des corrections</span>
                 </button>
+              )}
+              {onboardingBadge && (
+                <span className={`text-xs font-medium border rounded-md px-2 py-1 ${onboardingBadge.cls}`} title={seller.accountReview?.reason || ''}>
+                  {onboardingBadge.label}
+                </span>
               )}
               {seller.accountReview?.status === 'rejected' && (
                 <span className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md px-2 py-1" title={seller.accountReview?.reason || ''}>
@@ -1832,7 +1845,9 @@ const SellerDetails = () => {
             <p className="text-gray-600 mb-4">
               {seller.isvalid
                 ? 'Pourquoi suspendez-vous ce fournisseur ?'
-                : 'Êtes-vous sûr de vouloir valider ce fournisseur ? Il pourra alors vendre sur la plateforme.'
+                : isFirstApproval
+                  ? `Valider « ${seller.storeName} » ? La boutique passe en ligne avec ses produits préparés, et son essai gratuit démarre aujourd'hui.${seller.onboardingStatus === 'preparing' ? " Attention : le vendeur n'a pas encore envoyé sa boutique (liste incomplète)." : ''}`
+                  : 'Êtes-vous sûr de vouloir valider ce fournisseur ? Il pourra alors vendre sur la plateforme.'
               }
             </p>
 
@@ -1930,12 +1945,12 @@ const SellerDetails = () => {
           <div className="seller-modal bg-white rounded-lg p-6 max-w-md w-full">
             <div className="flex items-center space-x-3 mb-4">
               <XCircle className="w-6 h-6 text-red-500" />
-              <h3 className="text-lg font-semibold text-gray-900">Refuser la demande de boutique</h3>
+              <h3 className="text-lg font-semibold text-gray-900">Demander des corrections</h3>
             </div>
             <p className="text-gray-600 mb-4">
-              Le vendeur recevra cette raison dans l'app vendeur, par SMS et par e-mail. Écrivez-la clairement pour qu'il puisse corriger et refaire sa demande.
+              Le vendeur garde l'accès à son espace. Il recevra ce message dans l'app, par SMS et par e-mail, pourra corriger puis renvoyer sa boutique. Pour écarter définitivement un compte, utilisez plutôt la suspension.
             </p>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Raison du refus *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Ce qu'il faut corriger *</label>
             <textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
@@ -1956,7 +1971,7 @@ const SellerDetails = () => {
                 disabled={rejecting || rejectReason.trim().length < 5}
                 className="flex-1 px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
               >
-                {rejecting ? 'Envoi…' : 'Refuser et prévenir'}
+                {rejecting ? 'Envoi…' : 'Envoyer au vendeur'}
               </button>
             </div>
           </div>
