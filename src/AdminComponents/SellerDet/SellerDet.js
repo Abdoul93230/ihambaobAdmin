@@ -170,11 +170,18 @@ const SellerDetails = () => {
   const isSuspendedWithSubscription = sellerSubscriptionStatus === 'suspended' && hasSubscriptionReference;
   // Première validation : l'essai gratuit démarre à ce moment-là (le serveur le crée/recale si besoin)
   const isFirstApproval = !seller?.isvalid && !!seller?.trialStartsOnApproval;
-  const canActivateSeller = !seller?.isvalid && (hasLinkedSubscription || isFirstApproval);
+  // Pas encore envoyée par le vendeur (même règle que le serveur, anciens dossiers compris)
+  const notSubmitted = isFirstApproval
+    && (seller?.onboardingStatus === 'preparing' || (!seller?.onboardingStatus && !seller?.ownerIdentity));
+  const canActivateSeller = !seller?.isvalid && !notSubmitted && (hasLinkedSubscription || isFirstApproval);
+  const activationBlockedLabel = notSubmitted ? 'En attente du vendeur' : 'Activation bloquée';
+  const activationBlockedTitle = notSubmitted
+    ? "Le vendeur n'a pas encore envoyé sa boutique pour validation (liste « Pour mettre en ligne » pas terminée)."
+    : 'Activation bloquée: aucun abonnement valide lié';
   // Inscription simplifiée : où en est la boutique ?
   const onboardingBadge = seller?.isvalid ? null
     : seller?.accountReview?.status === 'changes_requested' ? { label: 'Corrections demandées', cls: 'text-amber-800 bg-amber-50 border-amber-200' }
-    : seller?.onboardingStatus === 'preparing' ? { label: 'En préparation (pas encore envoyée)', cls: 'text-slate-700 bg-slate-50 border-slate-200' }
+    : notSubmitted ? { label: 'En préparation (pas encore envoyée)', cls: 'text-slate-700 bg-slate-50 border-slate-200' }
     : isFirstApproval ? { label: 'Envoyée : à valider', cls: 'text-blue-800 bg-blue-50 border-blue-200' }
     : null;
   const sellerState = seller?.isvalid
@@ -565,7 +572,7 @@ const SellerDetails = () => {
   const validateSeller = async () => {
     try {
       if (!seller?.isvalid && !canActivateSeller) {
-        alert("Activation bloquée: ce vendeur n\'a pas d\'abonnement valide lié.");
+        alert(notSubmitted ? activationBlockedTitle : "Activation bloquée: ce vendeur n'a pas d'abonnement valide lié.");
         return;
       }
 
@@ -592,7 +599,7 @@ const SellerDetails = () => {
     } catch (error) {
       console.log(error);
       const msg = error.response?.data?.message || 'Erreur lors de l\'opération';
-      if (error.response?.status === 403 || error.response?.status === 400) {
+      if ([400, 403, 409].includes(error.response?.status)) {
         alert(`⚠️ ${msg}`);
       } else {
         alert(`Erreur: ${msg}`);
@@ -676,11 +683,11 @@ const SellerDetails = () => {
               <button
                 onClick={() => setShowValidateModal(true)}
                 disabled={!seller?.isvalid && !canActivateSeller}
-                title={!seller?.isvalid && !canActivateSeller ? "Activation bloquée: aucun abonnement valide lié" : undefined}
+                title={!seller?.isvalid && !canActivateSeller ? activationBlockedTitle : undefined}
                 className={`seller-action ${seller.isvalid ? 'seller-action-danger' : 'seller-action-success'} ${!seller?.isvalid && !canActivateSeller ? 'seller-action-disabled' : ''}`}
               >
                 {seller.isvalid ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
-                <span>{seller.isvalid ? 'Suspendre' : (!canActivateSeller ? 'Activation bloquée' : 'Valider')}</span>
+                <span>{seller.isvalid ? 'Suspendre' : (!canActivateSeller ? activationBlockedLabel : 'Valider')}</span>
               </button>
               <button onClick={() => setShowPwdModal(true)} className="seller-action seller-action-primary">
                 <KeyRound className="w-4 h-4" />
@@ -1849,7 +1856,7 @@ const SellerDetails = () => {
               {seller.isvalid
                 ? 'Pourquoi suspendez-vous ce fournisseur ?'
                 : isFirstApproval
-                  ? `Valider « ${seller.storeName} » ? La boutique passe en ligne avec ses produits préparés, et son essai gratuit démarre aujourd'hui.${seller.onboardingStatus === 'preparing' ? " Attention : le vendeur n'a pas encore envoyé sa boutique (liste incomplète)." : ''}`
+                  ? `Valider « ${seller.storeName} » ? La boutique passe en ligne avec ses produits préparés, et son essai gratuit démarre aujourd'hui.`
                   : 'Êtes-vous sûr de vouloir valider ce fournisseur ? Il pourra alors vendre sur la plateforme.'
               }
             </p>
