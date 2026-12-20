@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import api from "../../services/api";
 import "./SellerDet.css";
+import SellerBadgePanel from "./SellerBadgePanel";
 import {
   ArrowLeft,
   KeyRound,
@@ -1020,6 +1021,8 @@ const SellerDetails = () => {
                     </div>
                   </div>
                 </div>
+
+                <SellerBadgePanel sellerId={params.id} />
 
                 {/* Statistiques détaillées pour les admins */}
                 <div>
