@@ -106,6 +106,10 @@ const SellerDetails = () => {
   const [modulesSaving, setModulesSaving] = useState(false);
   const [modulesMsg, setModulesMsg] = useState(null);
   const [smsQuotaInput, setSmsQuotaInput] = useState('');
+  // Modules par plan : plan actuel, détail inclus/hors plan, modules offerts hors plan
+  const [modulesPlan, setModulesPlan] = useState(null);
+  const [modulesDetails, setModulesDetails] = useState({});
+  const [moduleGrants, setModuleGrants] = useState([]);
 
   const MODULE_LIST = [
     { key: 'bilanJournalier',     label: 'Bilan Journalier',      desc: 'Chiffre d\'affaires du jour, semaine, mois' },
@@ -121,6 +125,9 @@ const SellerDetails = () => {
       const res = await api.get(`/adminSeller/${params.id}/modules`);
       const data = res.data || res;
       setSellerModules(data.modules || {});
+      setModulesPlan(data.planType || null);
+      setModulesDetails(data.details || {});
+      setModuleGrants(Array.isArray(data.moduleGrants) ? data.moduleGrants : []);
       setSmsQuotaInput(String(data.smsQuota?.mensuel || 0));
     } catch (e) {
       console.error('loadModules', e);
@@ -135,6 +142,7 @@ const SellerDetails = () => {
     try {
       await api.patch(`/adminSeller/${params.id}/modules`, {
         modules: sellerModules,
+        moduleGrants,
         smsQuota: { mensuel: Number(smsQuotaInput) || 0 },
       });
       setModulesMsg({ ok: true, text: 'Modifications enregistrées ✓' });
@@ -1588,7 +1596,7 @@ const SellerDetails = () => {
               <div className="space-y-6">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-1">Modules activés</h3>
-                  <p className="text-sm text-gray-500 mb-4">Activez ou désactivez les modules métier disponibles pour ce vendeur.</p>
+                  <p className="text-sm text-gray-500 mb-4">Les modules dépendent du plan d'abonnement du vendeur.</p>
 
                   {modulesLoading ? (
                     <div className="flex items-center gap-2 text-sm text-gray-400 py-6">
@@ -1596,20 +1604,58 @@ const SellerDetails = () => {
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {MODULE_LIST.map(mod => (
-                        <div key={mod.key} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 border border-gray-100">
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">{mod.label}</p>
-                            <p className="text-xs text-gray-400">{mod.desc}</p>
+                      {modulesPlan && (
+                        <p className="text-xs text-gray-500">
+                          Plan actuel : <span className="font-semibold text-gray-800">{modulesPlan}</span>.
+                          Les modules inclus dans le plan sont actifs ; vous pouvez en couper un, ou offrir un module hors plan.
+                        </p>
+                      )}
+                      {MODULE_LIST.map(mod => {
+                        const d = modulesDetails[mod.key] || {};
+                        const inPlan = d.inPlan !== false; // ancienne API sans détail : comportement d'avant
+                        const granted = moduleGrants.includes(mod.key);
+                        const on = inPlan
+                          ? sellerModules?.[mod.key] !== false
+                          : granted && sellerModules?.[mod.key] !== false;
+                        const toggle = () => {
+                          if (inPlan) {
+                            setSellerModules(prev => ({ ...prev, [mod.key]: !on }));
+                          } else if (granted) {
+                            setModuleGrants(prev => prev.filter(k => k !== mod.key));
+                          } else {
+                            setModuleGrants(prev => [...prev, mod.key]);
+                            setSellerModules(prev => ({ ...prev, [mod.key]: true }));
+                          }
+                        };
+                        return (
+                          <div key={mod.key} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 border border-gray-100">
+                            <div>
+                              <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                                {mod.label}
+                                {inPlan ? (
+                                  <span className="text-[10px] font-semibold uppercase bg-green-100 text-green-700 rounded px-1.5 py-0.5">Inclus</span>
+                                ) : granted ? (
+                                  <span className="text-[10px] font-semibold uppercase bg-amber-100 text-amber-700 rounded px-1.5 py-0.5">Offert</span>
+                                ) : (
+                                  <span className="text-[10px] font-semibold uppercase bg-gray-200 text-gray-600 rounded px-1.5 py-0.5">Plan {d.requiredPlan || 'supérieur'}</span>
+                                )}
+                              </p>
+                              <p className="text-xs text-gray-400">
+                                {mod.desc}
+                                {!inPlan && !granted && ' — activer = offrir ce module hors plan'}
+                                {inPlan && !on && ' — coupé pour ce vendeur'}
+                              </p>
+                            </div>
+                            <button
+                              onClick={toggle}
+                              title={inPlan ? 'Activer / couper' : 'Offrir / retirer'}
+                              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 ${on ? (inPlan ? 'bg-blue-600' : 'bg-amber-500') : 'bg-gray-300'}`}
+                            >
+                              <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`} />
+                            </button>
                           </div>
-                          <button
-                            onClick={() => setSellerModules(prev => ({ ...prev, [mod.key]: !prev?.[mod.key] }))}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 ${sellerModules?.[mod.key] ? 'bg-blue-600' : 'bg-gray-300'}`}
-                          >
-                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${sellerModules?.[mod.key] ? 'translate-x-6' : 'translate-x-1'}`} />
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
