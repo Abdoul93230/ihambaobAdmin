@@ -265,12 +265,11 @@ const ProductUpdateStatus = () => {
   const shippingStatusInfo = getStatusInfo(shippingStatus);
   const currentProductStatusInfo = getStatusInfo(product.isPublished);
 
-  const resolvedPlanType = sellerInfo?.planType || sellerInfo?.subscriptionId?.planType;
-  const isStarterPlan = resolvedPlanType === 'Starter';
   const sellerStatus = String(sellerInfo?.subscriptionStatus || (sellerInfo?.isvalid ? 'active' : 'suspended')).toLowerCase();
   const isSellerInactive = sellerInfo && (!sellerInfo.isvalid || ['suspended', 'expired', 'cancelled'].includes(sellerStatus));
-  // Bloquer toutes les actions si Starter (pas de marketplace) OU si seller inactif (produits masqués de toute façon)
-  const actionsDisabled = isStarterPlan || isSellerInactive;
+  // Bloquer les actions si le vendeur est inactif (produits masqués de toute façon).
+  // Tous les plans, Starter compris, sont visibles sur la marketplace.
+  const actionsDisabled = isSellerInactive;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white p-6">
@@ -313,7 +312,7 @@ const ProductUpdateStatus = () => {
               variant="outline"
               size="sm"
               disabled={actionsDisabled}
-              title={actionsDisabled ? (isStarterPlan ? "Plan Starter — produit non visible" : "Vendeur inactif — produit masqué") : undefined}
+              title={actionsDisabled ? "Vendeur inactif — produit masqué" : undefined}
               onClick={() => window.open(`https://ihambaobab.com/ProduitDétail/${id}`, '_blank')}
             >
               <Eye className="h-4 w-4 mr-2" />
@@ -357,28 +356,8 @@ const ProductUpdateStatus = () => {
           </Card>
         )}
 
-        {/* Banner Plan Starter */}
-        {isStarterPlan && (
-          <Card className="mb-4 border-amber-300 bg-amber-50">
-            <CardContent className="p-4">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-amber-800 text-sm">
-                    Vendeur sur plan Starter — Marketplace non incluse
-                  </p>
-                  <p className="text-amber-700 text-xs mt-1">
-                    Ce vendeur n'a pas accès à la marketplace. L'option "Publier" est désactivée.
-                    Ses produits ne seront jamais visibles sur la marketplace tant qu'il reste sur ce plan.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
         {/* Banner Vendeur inactif */}
-        {isSellerInactive && !isStarterPlan && (
+        {isSellerInactive && (
           <Card className="mb-4 border-orange-300 bg-orange-50">
             <CardContent className="p-4">
               <div className="flex items-start gap-3">
@@ -590,7 +569,7 @@ const ProductUpdateStatus = () => {
                   <AlertDialogTrigger asChild>
                     <Button
                       disabled={!hasChanges || isSaving || actionsDisabled}
-                      title={actionsDisabled ? (isStarterPlan ? "Plan Starter — marketplace non incluse" : "Vendeur inactif — produits masqués automatiquement") : undefined}
+                      title={actionsDisabled ? "Vendeur inactif — produits masqués automatiquement" : undefined}
                       className="bg-blue-600 hover:bg-blue-700 transition-colors"
                     >
                       {isSaving ? (

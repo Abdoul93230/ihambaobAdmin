@@ -200,14 +200,10 @@ const SellerDetails = () => {
     ? (hasLinkedSubscription ? "success" : "warning")
     : (isSuspendedWithSubscription ? "warning" : (hasLinkedSubscription ? "info" : "danger"));
 
-  // Plan Starter = pas de marketplace → publication des produits sans effet
-  // planType peut être direct sur SellerRequest (strict:false) ou via subscriptionId populé
-  const resolvedPlanType = seller?.planType || seller?.subscriptionId?.planType;
-  const isStarterPlan = resolvedPlanType === 'Starter';
   // Seller bloqué/suspendu/expiré → ses produits sont déjà masqués automatiquement
   const isSellerInactive = !seller?.isvalid || ['suspended', 'expired', 'cancelled'].includes(sellerSubscriptionStatus);
-  // Bloquer toutes les actions publication si Starter OU seller inactif
-  const bulkActionsDisabled = isStarterPlan || isSellerInactive;
+  // Bloquer les actions de publication si le vendeur est inactif (tous les plans sont visibles sur la marketplace)
+  const bulkActionsDisabled = isSellerInactive;
 
   const subscriptionLabel = hasLinkedSubscription
     ? (sellerSubscriptionStatus === "trial" ? "Essai actif" : isSuspendedWithSubscription ? "Abonnement lié (suspendu)" : "Abonnement valide")
@@ -1180,15 +1176,8 @@ const SellerDetails = () => {
                     {/* Barre d'action en masse */}
                     {selectedProductIds.size > 0 && (
                       <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4 space-y-3">
-                        {/* Avertissement Starter */}
-                        {isStarterPlan && (
-                          <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 text-xs text-amber-800">
-                            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-amber-500" />
-                            <span><strong>Plan Starter</strong> — pas d'accès marketplace. Toutes les actions de publication sont désactivées.</span>
-                          </div>
-                        )}
                         {/* Avertissement vendeur inactif (Pro/Business suspendu/expiré) */}
-                        {isSellerInactive && !isStarterPlan && (
+                        {isSellerInactive && (
                           <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-md px-3 py-2 text-xs text-orange-800">
                             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-orange-500" />
                             <span><strong>Vendeur {sellerSubscriptionStatus === 'expired' ? 'expiré' : sellerSubscriptionStatus === 'cancelled' ? 'résilié' : 'suspendu'}</strong> — ses produits sont masqués automatiquement. Actions désactivées.</span>
@@ -1202,7 +1191,7 @@ const SellerDetails = () => {
                             <button
                               onClick={() => handleBulkValidate("Published")}
                               disabled={isBulkValidating || bulkActionsDisabled}
-                              title={bulkActionsDisabled ? (isStarterPlan ? "Plan Starter — pas d'accès marketplace" : "Vendeur inactif") : undefined}
+                              title={bulkActionsDisabled ? "Vendeur inactif" : undefined}
                               className="flex items-center space-x-1 px-3 py-1.5 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                             >
                               {isBulkValidating ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}
@@ -1211,7 +1200,7 @@ const SellerDetails = () => {
                             <button
                               onClick={() => handleBulkValidate("Attente")}
                               disabled={isBulkValidating || bulkActionsDisabled}
-                              title={bulkActionsDisabled ? (isStarterPlan ? "Plan Starter — marketplace désactivée" : "Vendeur inactif") : undefined}
+                              title={bulkActionsDisabled ? "Vendeur inactif" : undefined}
                               className="flex items-center space-x-1 px-3 py-1.5 bg-yellow-500 text-white text-sm rounded-md hover:bg-yellow-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                             >
                               {isBulkValidating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Timer className="w-3 h-3" />}
@@ -1220,7 +1209,7 @@ const SellerDetails = () => {
                             <button
                               onClick={() => setShowBulkPanel(v => !v)}
                               disabled={isBulkValidating || bulkActionsDisabled}
-                              title={bulkActionsDisabled ? (isStarterPlan ? "Plan Starter — marketplace désactivée" : "Vendeur inactif") : undefined}
+                              title={bulkActionsDisabled ? "Vendeur inactif" : undefined}
                               className="flex items-center space-x-1 px-3 py-1.5 bg-red-600 text-white text-sm rounded-md hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                             >
                               <Ban className="w-3 h-3" />
@@ -1230,7 +1219,7 @@ const SellerDetails = () => {
                             <button
                               onClick={() => handleBulkValidate("UnPublished")}
                               disabled={isBulkValidating || bulkActionsDisabled}
-                              title={bulkActionsDisabled ? (isStarterPlan ? "Plan Starter — marketplace désactivée" : "Vendeur inactif") : undefined}
+                              title={bulkActionsDisabled ? "Vendeur inactif" : undefined}
                               className="flex items-center space-x-1 px-3 py-1.5 bg-gray-500 text-white text-sm rounded-md hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                             >
                               {isBulkValidating ? <Loader2 className="w-3 h-3 animate-spin" /> : <PackageX className="w-3 h-3" />}
